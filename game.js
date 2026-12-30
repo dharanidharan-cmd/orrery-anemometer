@@ -683,5 +683,41 @@
         }
       }
     }
+
+    // 4. Evaluate Planet-to-CupHead sprite collisions (Level 2)
+    for (const cup of cupHeads) {
+      cup.orrery._planetWarn = false;
+      for (const planet of activePlanets) {
+        const d = Math.hypot(planet.x - cup.x, planet.y - cup.y);
+        if (d < cup.radius + planet.radius) {
+          if (state.mode === 'PLAYING') {
+            triggerLose(
+              `Retrograde Planet (${planet.label}) collided with Orrery ${cup.orrery.id}'s Anemometer Head!`,
+              { x: (cup.x + planet.x) * 0.5, y: (cup.y + planet.y) * 0.5 },
+              null
+            );
+            return;
+          }
+        } else if (d < 85) {
+          cup.orrery._planetWarn = true;
+        }
+      }
+    }
+
+    if (state.mode === 'PLAYING' && (state.warnings.length > 0 || cupHeads.some((c) => c.orrery._planetWarn))) {
+      sfx.playWarningTick();
+    }
+  }
+
+  function triggerLose(reason, point, railId) {
+    state.mode = 'LOSE';
+    state.failReason = reason;
+    state.failPoint = point;
+    state.failRailId = railId;
+    state.shakeTimer = 0.45;
+    state.drag.active = false;
+    spawnSparks(point.x, point.y, COL.danger, 38);
+    spawnSparks(point.x, point.y, '#ffffff', 14);
+    sfx.playShortCircuit();
   }
 })();
