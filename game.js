@@ -1611,4 +1611,228 @@
 
     ctx.restore();
   }
+
+  function renderParticles() {
+    ctx.save();
+    for (const p of state.particles) {
+      const a = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function renderOverlays() {
+    if (state.mode === 'PLAYING' && !state.showHelp) return;
+
+    ctx.save();
+
+    if (state.showHelp && state.mode === 'PLAYING') {
+      ctx.fillStyle = 'rgba(6, 10, 18, 0.82)';
+      ctx.fillRect(0, 66, WIDTH, HEIGHT - 110);
+      drawModalCard(
+        'HOW TO PLAY · ORRERY ANEMOMETER',
+        [
+          '1. EQUALIZE TOWERS: Rotate Orreries (Drag with Mouse, Scroll Wheel, or Keys [1-3] + [A/D] / [←/→])',
+          '   so all Tower Wind-Speed Gauges match within ±2.5 kt (at ≥ 50 kt) and hold for 1.2s.',
+          '2. RAIL POLARITY RULE: Each epicycle carries a (+) Amber node and (−) Cyan node.',
+          '   Never allow TWO identical charges (+ & + or − & −) to touch the same Brass Rail at once!',
+          '   Opposite charges (+ & −) on the same rail are safe.',
+          '3. RETROGRADE PLANETS (Level 2): Avoid colliding Anemometer Heads with the moving planets,',
+          '   and time rail crossings around the planets’ (+) and (−) sweeps.',
+        ],
+        [{ id: 'closeHelp', label: 'RESUME [H / ESC]', primary: true }]
+      );
+      ctx.restore();
+      return;
+    }
+
+    if (state.mode === 'TITLE') {
+      ctx.fillStyle = 'rgba(6, 10, 18, 0.72)';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      drawModalCard(
+        'ORRERY ANEMOMETER',
+        [
+          'Coordinate brass epicycle-arm anemometers to equalize wind-speed gauges across all towers.',
+          '',
+          '• ALIGN ANEMOMETERS: Drag arms, scroll wheel, or select [1/2/3] & rotate [A/D] or [←/→].',
+          '• WATCH THE RAILS: Never let two identically charged nodes (+ & + or − & −) touch the same rail.',
+          '• LEVEL 1 (Tutorial): Master alignment while Retrograde Planetary Arms remain docked.',
+          '• LEVEL 2 (Finale): Time every adjustment around cycling Retrograde Planetary Arms.',
+        ],
+        [
+          { id: 'startL1', label: 'START LEVEL 1 (TUTORIAL)', primary: true },
+          { id: 'startL2', label: 'JUMP TO LEVEL 2 (FINALE)', primary: false },
+        ]
+      );
+    } else if (state.mode === 'LOSE') {
+      ctx.fillStyle = 'rgba(20, 6, 10, 0.62)';
+      ctx.fillRect(0, 66, WIDTH, HEIGHT - 110);
+      drawModalCard(
+        'SHORT-CIRCUIT / COLLISION!',
+        [
+          state.failReason,
+          '',
+          'Tip: Stagger your arm rotations or reverse direction so matching charges never overlap on a rail.',
+        ],
+        [{ id: 'retry', label: 'INSTANT RESTART [R / SPACE]', primary: true }]
+      );
+    } else if (state.mode === 'WIN_LEVEL') {
+      ctx.fillStyle = 'rgba(6, 18, 16, 0.68)';
+      ctx.fillRect(0, 66, WIDTH, HEIGHT - 110);
+      drawModalCard(
+        'LEVEL 1 CALIBRATED!',
+        [
+          `All 3 Tower Wind-Speed Gauges equalized in ${state.levelTimes[1].toFixed(1)}s!`,
+          '',
+          'Next: Level 2 activates the counter-clockwise Retrograde Planetary Arms across 3 rails and 4 towers.',
+        ],
+        [
+          { id: 'nextLevel', label: 'ENTER LEVEL 2 [SPACE / ENTER]', primary: true },
+          { id: 'retry', label: 'REPLAY LEVEL 1 [R]', primary: false },
+        ]
+      );
+    } else if (state.mode === 'VICTORY') {
+      ctx.fillStyle = 'rgba(6, 18, 16, 0.72)';
+      ctx.fillRect(0, 66, WIDTH, HEIGHT - 110);
+      drawModalCard(
+        'GRAND ORRERY EQUALIZED!',
+        [
+          'You mastered both the Calibration Hall and the Retrograde Planetary Finale!',
+          `Level 1 Time: ${state.levelTimes[1] ? state.levelTimes[1].toFixed(1) + 's' : 'Skipped'}   ·   Level 2 Time: ${state.levelTimes[2].toFixed(1)}s   ·   Restarts: ${state.retries}`,
+        ],
+        [
+          { id: 'startL1', label: 'PLAY AGAIN (LEVEL 1)', primary: true },
+          { id: 'startL2', label: 'REPLAY LEVEL 2 [R]', primary: false },
+        ]
+      );
+    }
+
+    ctx.restore();
+  }
+
+  function wrapModalLines(lines, maxTextWidth) {
+    ctx.font = '14px "Trebuchet MS", sans-serif';
+    const out = [];
+    for (const raw of lines) {
+      if (!raw) {
+        out.push('');
+        continue;
+      }
+      const words = raw.split(' ');
+      let cur = '';
+      for (const word of words) {
+        const test = cur ? `${cur} ${word}` : word;
+        if (ctx.measureText(test).width <= maxTextWidth) {
+          cur = test;
+        } else {
+          if (cur) out.push(cur);
+          cur = word;
+        }
+      }
+      if (cur) out.push(cur);
+    }
+    return out;
+  }
+
+  function drawModalCard(title, rawLines, actions) {
+    const w = 700;
+    const wrapped = wrapModalLines(rawLines, w - 72);
+    const h = 152 + wrapped.length * 24;
+    const x = ARENA_CX - w / 2;
+    const y = ARENA_CY - h / 2;
+
+    drawRoundedRect(x, y, w, h, 14);
+    ctx.fillStyle = 'rgba(13, 20, 36, 0.96)';
+    ctx.fill();
+    ctx.strokeStyle = COL.brassLight;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = COL.brassLight;
+    ctx.font = 'bold 24px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, ARENA_CX, y + 38);
+
+    ctx.strokeStyle = 'rgba(198, 147, 61, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + 36, y + 62);
+    ctx.lineTo(x + w - 36, y + 62);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2ebf8';
+    ctx.font = '14px "Trebuchet MS", sans-serif';
+    wrapped.forEach((line, i) => {
+      ctx.fillText(line, ARENA_CX, y + 90 + i * 24);
+    });
+
+    const btnW = 248;
+    const btnH = 40;
+    const gap = 18;
+    const totalW = actions.length * btnW + (actions.length - 1) * gap;
+    let bx = ARENA_CX - totalW / 2;
+    const by = y + h - 58;
+
+    for (const act of actions) {
+      drawRoundedRect(bx, by, btnW, btnH, 8);
+      ctx.fillStyle = act.primary ? '#b87d28' : '#1b2842';
+      ctx.fill();
+      ctx.strokeStyle = act.primary ? COL.brassLight : COL.brassMid;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = act.primary ? '#0b101b' : COL.brassLight;
+      ctx.font = 'bold 13px Consolas, monospace';
+      ctx.fillText(act.label, bx + btnW / 2, by + btnH / 2 + 0.5);
+
+      state.buttons.push({ id: act.id, x: bx, y: by, w: btnW, h: btnH });
+      bx += btnW + gap;
+    }
+  }
+
+  function render() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(WIDTH * dpr);
+    const targetH = Math.round(HEIGHT * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (state.shakeTimer > 0) {
+      const mag = (state.shakeTimer / 0.45) * 7;
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
+    const timeSec = performance.now() * 0.001;
+    renderBackground(timeSec);
+    renderWindPipes();
+    renderRetrogradeTracksAndArms();
+    renderRails();
+    renderOrreries();
+    renderTowers();
+    renderParticles();
+
+    // Highlight exact collision marker if lost
+    if (state.mode === 'LOSE' && state.failPoint) {
+      const pulse = 0.6 + 0.4 * Math.sin(performance.now() * 0.015);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 77, 90, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(state.failPoint.x, state.failPoint.y, 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    renderHUD();
+    renderOverlays();
+  }
 })();
