@@ -12,3 +12,11 @@ Coordinate epicycle-arm anemometers to equalize wind-speed gauges across all tow
 ## Controls
 - **Mouse:** Drag any orrery arm to steer, scroll wheel to step-adjust, click HUD buttons.
 - **Keyboard:** `1`/`2`/`3` or `Tab` to select an orrery, `A`/`D` or `←`/`→` to rotate, `Shift` for fine-tuning, `R` for instant restart, `M` to mute SFX, `H` for the in-game guide.
+
+## Running Locally
+Open `index.html` in a modern browser or serve the directory with any static HTTP server.
+
+## Project Structure
+- `index.html` — Single-screen `1280×720` canvas host
+- `style.css` — Viewport framing and brass bezel styles
+- `game.js` — Epicycle kinematics, wind-network equations, sub-stepped collision detection, Canvas renderer, and Web Audio synthesizer
