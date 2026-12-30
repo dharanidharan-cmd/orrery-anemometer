@@ -149,4 +149,24 @@
   }
 
   const sfx = new SoundEngine();
+
+  function deg2rad(deg) {
+    return (deg * Math.PI) / 180;
+  }
+
+  function rad2deg(rad) {
+    let d = ((rad * 180) / Math.PI) % 360;
+    if (d < 0) d += 360;
+    return d;
+  }
+
+  function wrapAngle(a) {
+    let r = (a + Math.PI) % (2 * Math.PI);
+    if (r < 0) r += 2 * Math.PI;
+    return r - Math.PI;
+  }
+
+  function windCapture(theta, ventAngle) {
+    return 0.5 * (1 + Math.cos(theta - ventAngle));
+  }
 })();
