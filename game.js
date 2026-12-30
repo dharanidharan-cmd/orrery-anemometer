@@ -1502,4 +1502,113 @@
       ctx.restore();
     }
   }
+
+  function renderHUD() {
+    const lvl = state.level;
+    state.buttons = [];
+
+    // Top HUD Bar
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 14, 26, 0.92)';
+    ctx.fillRect(0, 0, WIDTH, 66);
+    ctx.strokeStyle = '#724f1a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 66);
+    ctx.lineTo(WIDTH, 66);
+    ctx.stroke();
+
+    // Left: Title & Level
+    ctx.fillStyle = COL.brassLight;
+    ctx.font = 'bold 18px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ORRERY ANEMOMETER', 22, 23);
+
+    ctx.fillStyle = '#9bb1d4';
+    ctx.font = 'bold 11px Consolas, monospace';
+    ctx.fillText(lvl.title, 22, 46);
+
+    // Center: Equalization Sync Meter
+    const meterW = 330;
+    const meterX = ARENA_CX - meterW / 2;
+    drawRoundedRect(meterX, 10, meterW, 46, 8);
+    ctx.fillStyle = '#0e1729';
+    ctx.fill();
+    ctx.strokeStyle = lvl.isEqualized ? COL.safe : '#4c5f80';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const spreadColor = lvl.isEqualized ? COL.safe : lvl.spreadKt <= 8 ? '#ffd369' : '#d8e3f5';
+    ctx.fillStyle = spreadColor;
+    ctx.font = 'bold 12px Consolas, monospace';
+    ctx.textAlign = 'center';
+    const statusTxt = lvl.isEqualized
+      ? `EQUALIZED! LOCKING (${Math.round((state.syncTimer / LOCK_DURATION) * 100)}%)`
+      : lvl.minKt < MIN_EQUILIBRIUM_KT && lvl.spreadKt <= SYNC_TOLERANCE
+        ? `SPREAD ${lvl.spreadKt.toFixed(1)} kt · NEED ≥ ${MIN_EQUILIBRIUM_KT} kt`
+        : `GAUGE SPREAD: ${lvl.spreadKt.toFixed(1)} kt (TARGET ≤ ${SYNC_TOLERANCE.toFixed(1)})`;
+    ctx.fillText(statusTxt, ARENA_CX, 25);
+
+    // Progress bar inside sync box
+    drawRoundedRect(meterX + 16, 38, meterW - 32, 9, 4);
+    ctx.fillStyle = '#080c15';
+    ctx.fill();
+    const prog = Math.min(1, state.syncTimer / LOCK_DURATION);
+    if (prog > 0) {
+      drawRoundedRect(meterX + 16, 38, (meterW - 32) * prog, 9, 4);
+      ctx.fillStyle = COL.safe;
+      ctx.fill();
+    }
+
+    // Right HUD Buttons
+    const btnConfigs = [
+      { id: 'levelSwitch', label: state.levelNum === 1 ? 'LVL 2 ▶' : '◀ LVL 1', x: 902, w: 78 },
+      { id: 'restart', label: 'RESTART [R]', x: 988, w: 104 },
+      { id: 'mute', label: sfx.muted ? 'SFX: OFF' : 'SFX: ON', x: 1100, w: 86 },
+      { id: 'help', label: state.showHelp ? 'CLOSE [H]' : 'GUIDE [H]', x: 1194, w: 70 },
+    ];
+
+    for (const b of btnConfigs) {
+      drawRoundedRect(b.x, 16, b.w, 34, 6);
+      ctx.fillStyle = '#18243d';
+      ctx.fill();
+      ctx.strokeStyle = COL.brassMid;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = COL.brassLight;
+      ctx.font = 'bold 11px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.label, b.x + b.w / 2, 33.5);
+      state.buttons.push({ id: b.id, x: b.x, y: 16, w: b.w, h: 34 });
+    }
+
+    // Bottom Status Strip
+    ctx.fillStyle = 'rgba(9, 14, 26, 0.88)';
+    ctx.fillRect(0, HEIGHT - 44, WIDTH, 44);
+    ctx.strokeStyle = 'rgba(114, 79, 26, 0.7)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, HEIGHT - 44);
+    ctx.lineTo(WIDTH, HEIGHT - 44);
+    ctx.stroke();
+
+    ctx.fillStyle = '#c9d7ee';
+    ctx.font = '12px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(lvl.hint, 22, HEIGHT - 22);
+
+    const activeOrr = lvl.orreries[state.selectedOrreryIdx];
+    ctx.fillStyle = COL.brassLight;
+    ctx.font = 'bold 12px Consolas, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(
+      `SELECTED: [${activeOrr.id}] · TIME: ${state.elapsedTime.toFixed(1)}s · DRAG / SCROLL / [A][D] + [SHIFT]`,
+      WIDTH - 22,
+      HEIGHT - 22
+    );
+
+    ctx.restore();
+  }
 })();
