@@ -35,7 +35,7 @@
     railBase: '#5d4724',
   };
 
-
+  // Procedural Web Audio Synthesizer (no external audio assets required)
   class SoundEngine {
     constructor() {
       this.ctx = null;
@@ -435,7 +435,7 @@
     };
   }
 
-
+  // Game State
   const state = {
     mode: 'TITLE', // TITLE | PLAYING | WIN_LEVEL | LOSE | VICTORY
     levelNum: 1,
@@ -1835,4 +1835,173 @@
     renderHUD();
     renderOverlays();
   }
+
+  // ===================== INPUT HANDLING =====================
+
+  function toCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) * WIDTH) / rect.width,
+      y: ((e.clientY - rect.top) * HEIGHT) / rect.height,
+    };
+  }
+
+  function findOrreryAt(x, y) {
+    let bestIdx = -1;
+    let bestDist = Infinity;
+    state.level.orreries.forEach((orr, idx) => {
+      const d = Math.hypot(x - orr.x, y - orr.y);
+      if (d <= orr.r1 + 42 && d < bestDist) {
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    return bestIdx;
+  }
+
+  function handleButtonAction(id) {
+    if (id === 'startL1') {
+      state.retries = 0;
+      loadLevel(1, true);
+    } else if (id === 'startL2') {
+      loadLevel(2, true);
+    } else if (id === 'nextLevel') {
+      loadLevel(2, true);
+    } else if (id === 'retry' || id === 'restart') {
+      state.retries += 1;
+      loadLevel(state.levelNum, true);
+    } else if (id === 'levelSwitch') {
+      loadLevel(state.levelNum === 1 ? 2 : 1, true);
+    } else if (id === 'mute') {
+      sfx.toggleMute();
+    } else if (id === 'help' || id === 'closeHelp') {
+      state.showHelp = !state.showHelp;
+    }
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    sfx.ensureCtx();
+    const { x, y } = toCanvasCoords(e);
+
+    // Check HUD / Modal buttons first (top-most first)
+    for (let i = state.buttons.length - 1; i >= 0; i--) {
+      const b = state.buttons[i];
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+        handleButtonAction(b.id);
+        return;
+      }
+    }
+
+    if (state.mode !== 'PLAYING' || state.showHelp) return;
+
+    const idx = findOrreryAt(x, y);
+    if (idx >= 0) {
+      state.selectedOrreryIdx = idx;
+      state.drag.active = true;
+      state.drag.orreryIdx = idx;
+      state.drag.mouseX = x;
+      state.drag.mouseY = y;
+      canvas.setPointerCapture(e.pointerId);
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const { x, y } = toCanvasCoords(e);
+    state.hoverOrreryIdx = state.mode === 'PLAYING' ? findOrreryAt(x, y) : -1;
+
+    const overBtn = state.buttons.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    canvas.style.cursor = overBtn || state.hoverOrreryIdx >= 0 ? 'pointer' : 'default';
+
+    if (state.drag.active) {
+      state.drag.mouseX = x;
+      state.drag.mouseY = y;
+    }
+  });
+
+  canvas.addEventListener('pointerup', (e) => {
+    state.drag.active = false;
+    state.drag.orreryIdx = -1;
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    if (state.mode !== 'PLAYING' || state.showHelp) return;
+    e.preventDefault();
+    const { x, y } = toCanvasCoords(e);
+    const idx = findOrreryAt(x, y);
+    const targetIdx = idx >= 0 ? idx : state.selectedOrreryIdx;
+    state.selectedOrreryIdx = targetIdx;
+    const orr = state.level.orreries[targetIdx];
+    const step = (e.deltaY > 0 ? 1 : -1) * (e.shiftKey ? 0.03 : 0.085);
+    orr.angle += step;
+    sfx.playGearTick(380 + targetIdx * 55);
+    evaluateGeometryAndPhysics();
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    state.keys.add(e.code);
+
+    if (e.code === 'KeyM') {
+      sfx.toggleMute();
+      return;
+    }
+
+    if (e.code === 'KeyH' || (e.code === 'Escape' && state.showHelp)) {
+      if (state.mode === 'PLAYING') {
+        state.showHelp = !state.showHelp;
+      }
+      return;
+    }
+
+    if (e.code === 'KeyR') {
+      if (state.mode !== 'TITLE') {
+        state.retries += 1;
+        loadLevel(state.levelNum, true);
+      }
+      return;
+    }
+
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (state.mode === 'TITLE') {
+        loadLevel(1, true);
+      } else if (state.mode === 'LOSE') {
+        state.retries += 1;
+        loadLevel(state.levelNum, true);
+      } else if (state.mode === 'WIN_LEVEL') {
+        loadLevel(2, true);
+      } else if (state.mode === 'VICTORY') {
+        state.retries = 0;
+        loadLevel(1, true);
+      }
+      return;
+    }
+
+    if (state.mode !== 'PLAYING') return;
+
+    if (e.code === 'Digit1') state.selectedOrreryIdx = 0;
+    if (e.code === 'Digit2' && state.level.orreries.length >= 2) state.selectedOrreryIdx = 1;
+    if (e.code === 'Digit3' && state.level.orreries.length >= 3) state.selectedOrreryIdx = 2;
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      state.selectedOrreryIdx = (state.selectedOrreryIdx + 1) % state.level.orreries.length;
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    state.keys.delete(e.code);
+  });
+
+  // Main Animation Loop
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - state.lastFrameTime) / 1000));
+    state.lastFrameTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  evaluateGeometryAndPhysics();
+  requestAnimationFrame(loop);
 })();
