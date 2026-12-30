@@ -1340,4 +1340,166 @@
       ctx.restore();
     }
   }
+
+  function renderTowers() {
+    const lvl = state.level;
+    const eq = lvl.isEqualized;
+
+    for (const t of lvl.towers) {
+      ctx.save();
+      const diffFromAvg = Math.abs(t.speed - lvl.avgKt);
+      const inBand = diffFromAvg <= SYNC_TOLERANCE * 0.5 && t.speed >= MIN_EQUILIBRIUM_KT;
+
+      // Tower Brass Card
+      drawRoundedRect(t.x, t.y, t.w, t.h, 10);
+      const cardGrad = ctx.createLinearGradient(t.x, t.y, t.x, t.y + t.h);
+      cardGrad.addColorStop(0, '#162138');
+      cardGrad.addColorStop(1, '#0e1626');
+      ctx.fillStyle = cardGrad;
+      ctx.fill();
+      ctx.strokeStyle = eq ? COL.safe : inBand ? '#5bd3c7' : COL.brassMid;
+      ctx.lineWidth = eq ? 2.5 : 1.6;
+      ctx.stroke();
+
+      // Header
+      ctx.fillStyle = COL.brassLight;
+      ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(t.name, t.x + t.w / 2, t.y + 22);
+
+      ctx.fillStyle = COL.textMuted;
+      ctx.font = '10px Consolas, monospace';
+      ctx.fillText(t.sub, t.x + t.w / 2, t.y + 37);
+
+      // Analog Dial Gauge
+      const dialCx = t.x + t.w * 0.42;
+      const dialCy = t.y + 108;
+      const dialR = 44;
+
+      // Dial face
+      ctx.fillStyle = '#090f1c';
+      ctx.strokeStyle = '#724f1a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(dialCx, dialCy, dialR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Min-50kt zone arc (50 to 100 kt on 135°..405° sweep)
+      const startSweep = deg2rad(135);
+      const endSweep = deg2rad(405);
+      const minSweep = startSweep + (MIN_EQUILIBRIUM_KT / 100) * (endSweep - startSweep);
+
+      ctx.strokeStyle = 'rgba(78, 230, 159, 0.28)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(dialCx, dialCy, dialR - 7, minSweep, endSweep);
+      ctx.stroke();
+
+      // Average Marker on Dial
+      const avgAng = startSweep + (Math.min(100, Math.max(0, lvl.avgKt)) / 100) * (endSweep - startSweep);
+      ctx.strokeStyle = 'rgba(243, 208, 130, 0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dialCx + (dialR - 13) * Math.cos(avgAng), dialCy + (dialR - 13) * Math.sin(avgAng));
+      ctx.lineTo(dialCx + (dialR - 2) * Math.cos(avgAng), dialCy + (dialR - 2) * Math.sin(avgAng));
+      ctx.stroke();
+
+      // Dial Needle
+      const clampedSpd = Math.min(100, Math.max(0, t.speed));
+      const needleAng = startSweep + (clampedSpd / 100) * (endSweep - startSweep);
+      ctx.strokeStyle = eq ? COL.safe : t.speed >= MIN_EQUILIBRIUM_KT ? '#45d8ff' : COL.plus;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(dialCx, dialCy);
+      ctx.lineTo(dialCx + (dialR - 9) * Math.cos(needleAng), dialCy + (dialR - 9) * Math.sin(needleAng));
+      ctx.stroke();
+
+      ctx.fillStyle = COL.brassLight;
+      ctx.beginPath();
+      ctx.arc(dialCx, dialCy, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Vertical Pressure Bar on Right Side of Tower Card
+      const barX = t.x + t.w - 34;
+      const barY = t.y + 56;
+      const barW = 16;
+      const barH = 104;
+
+      drawRoundedRect(barX, barY, barW, barH, 4);
+      ctx.fillStyle = '#080e1a';
+      ctx.fill();
+      ctx.strokeStyle = '#4e5f7c';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const fillH = (clampedSpd / 100) * (barH - 4);
+      if (fillH > 0) {
+        drawRoundedRect(barX + 2, barY + barH - 2 - fillH, barW - 4, fillH, 2);
+        ctx.fillStyle = eq ? COL.safe : t.speed >= MIN_EQUILIBRIUM_KT ? '#45d8ff' : COL.plus;
+        ctx.fill();
+      }
+
+      // 50 kt min line
+      const minY = barY + barH - (MIN_EQUILIBRIUM_KT / 100) * barH;
+      ctx.strokeStyle = 'rgba(78, 230, 159, 0.75)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(barX - 4, minY);
+      ctx.lineTo(barX + barW + 4, minY);
+      ctx.stroke();
+
+      // Average dashed line
+      const avgY = barY + barH - (Math.min(100, lvl.avgKt) / 100) * barH;
+      ctx.strokeStyle = COL.brassLight;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(barX - 5, avgY);
+      ctx.lineTo(barX + barW + 5, avgY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Digital Knots Readout
+      drawRoundedRect(t.x + 18, t.y + 172, t.w - 36, 32, 6);
+      ctx.fillStyle = '#090e1a';
+      ctx.fill();
+      ctx.strokeStyle = eq ? COL.safe : '#3a4a66';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = eq ? COL.safe : '#eef5ff';
+      ctx.font = 'bold 17px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${t.speed.toFixed(1)} kt`, t.x + t.w / 2, t.y + 188);
+
+      ctx.restore();
+    }
+
+    // Level 1 decorative Astrolabe Readout in bottom-left empty slot so frame feels balanced
+    if (lvl.num === 1) {
+      ctx.save();
+      drawRoundedRect(24, 434, 176, 142, 10);
+      ctx.fillStyle = 'rgba(14, 22, 38, 0.85)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(198, 147, 61, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = COL.brassLight;
+      ctx.font = 'bold 11px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('CALIBRATION GUIDE', 112, 456);
+
+      ctx.fillStyle = '#b4c2d9';
+      ctx.font = '11px "Trebuchet MS", sans-serif';
+      ctx.fillText('• Align Orrery A & B', 112, 482);
+      ctx.fillText('• Match all 3 gauges', 112, 502);
+      ctx.fillText('  within ±2.5 kt (≥50)', 112, 518);
+      ctx.fillStyle = COL.plus;
+      ctx.fillText('• Never touch same rail', 112, 542);
+      ctx.fillText('  with matching + or −', 112, 558);
+      ctx.restore();
+    }
+  }
 })();
