@@ -924,4 +924,93 @@
       }
     }
   }
+
+  function renderRetrogradeTracksAndArms() {
+    const lvl = state.level;
+    for (const arm of lvl.retrogradeArms) {
+      ctx.save();
+      if (!arm.active) {
+        // Level 1: Docked Standby Ring & Clamped Arm
+        ctx.setLineDash([6, 8]);
+        ctx.strokeStyle = 'rgba(198, 147, 61, 0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(arm.cx, arm.cy, arm.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Docked brass arm at top
+        const px = arm.cx + arm.radius * Math.cos(arm.angle);
+        const py = arm.cy + arm.radius * Math.sin(arm.angle);
+        ctx.strokeStyle = 'rgba(130, 102, 54, 0.5)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(arm.cx, arm.cy - 20);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+
+        // Dock clamp badge
+        drawRoundedRect(px - 108, py - 14, 216, 26, 6);
+        ctx.fillStyle = 'rgba(17, 25, 42, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(198, 147, 61, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = COL.brassLight;
+        ctx.font = 'bold 11px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('RETROGRADE ARMS: STANDBY', px, py - 1);
+        ctx.restore();
+        continue;
+      }
+
+      // Active Level 2 Retrograde Orbit Track
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = 'rgba(255, 110, 96, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(arm.cx, arm.cy, arm.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Directional counter-clockwise arrow glyphs on orbit
+      for (let a = 0; a < 4; a++) {
+        const ang = arm.angle + a * (Math.PI / 2) + 0.35;
+        const ax = arm.cx + arm.radius * Math.cos(ang);
+        const ay = arm.cy + arm.radius * Math.sin(ang);
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang - Math.PI / 2); // counter-clockwise tangent
+        ctx.fillStyle = 'rgba(255, 128, 112, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-4, -4);
+        ctx.lineTo(-4, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Retrograde Brass Beam across center
+      const planets = arm._planets || getRetrogradePlanets(arm);
+      ctx.strokeStyle = 'rgba(184, 104, 60, 0.65)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(planets[0].x, planets[0].y);
+      ctx.lineTo(planets[1].x, planets[1].y);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(243, 208, 130, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Render Charged Planetary Orbs
+      for (const p of planets) {
+        drawChargedNode(p.x, p.y, p.radius, p.charge, true);
+      }
+
+      ctx.restore();
+    }
+  }
 })();
