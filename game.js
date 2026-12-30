@@ -566,4 +566,122 @@
       },
     ];
   }
+
+  function evaluateGeometryAndPhysics() {
+    const lvl = state.level;
+
+    // 1. Update Tower wind speeds
+    let minKt = Infinity;
+    let maxKt = -Infinity;
+    let sumKt = 0;
+    for (const tower of lvl.towers) {
+      tower.speed = tower.compute(lvl.orreries);
+      if (tower.speed < minKt) minKt = tower.speed;
+      if (tower.speed > maxKt) maxKt = tower.speed;
+      sumKt += tower.speed;
+    }
+    lvl.spreadKt = maxKt - minKt;
+    lvl.avgKt = sumKt / lvl.towers.length;
+    lvl.minKt = minKt;
+    lvl.isEqualized = lvl.spreadKt <= SYNC_TOLERANCE && minKt >= MIN_EQUILIBRIUM_KT;
+
+    // 2. Gather all charged nodes (Orrery nodes + active Retrograde Planetary orbs)
+    const nodes = [];
+    const cupHeads = [];
+    for (const orr of lvl.orreries) {
+      const k = getOrreryKinematics(orr);
+      orr._kin = k;
+      cupHeads.push({ x: k.cupX, y: k.cupY, radius: 15, orrery: orr });
+      nodes.push({
+        x: k.plusX,
+        y: k.plusY,
+        charge: '+',
+        radius: 10,
+        ownerId: orr.id,
+        label: `Orrery ${orr.id} (+)`,
+      });
+      nodes.push({
+        x: k.minusX,
+        y: k.minusY,
+        charge: '-',
+        radius: 10,
+        ownerId: orr.id,
+        label: `Orrery ${orr.id} (-)`,
+      });
+    }
+
+    const activePlanets = [];
+    for (const arm of lvl.retrogradeArms) {
+      if (!arm.active) continue;
+      const planets = getRetrogradePlanets(arm);
+      arm._planets = planets;
+      for (const p of planets) {
+        nodes.push(p);
+        activePlanets.push(p);
+      }
+    }
+
+    // 3. Evaluate Node-to-Rail collisions and pre-collision warnings
+    state.railStates = [];
+    state.warnings = [];
+
+    for (const rail of lvl.rails) {
+      const plusHits = [];
+      const minusHits = [];
+      const nearPlus = [];
+      const nearMinus = [];
+
+      for (const n of nodes) {
+        const inX = n.x >= rail.x1 - n.radius * 0.5 && n.x <= rail.x2 + n.radius * 0.5;
+        if (!inX) continue;
+        const distY = Math.abs(n.y - rail.y);
+        const touchThresh = rail.hitHalfHeight + n.radius * 0.55;
+        if (distY <= touchThresh) {
+          if (n.charge === '+') plusHits.push(n);
+          else minusHits.push(n);
+        } else if (distY <= 46) {
+          if (n.charge === '+') nearPlus.push(n);
+          else nearMinus.push(n);
+        }
+      }
+
+      if (plusHits.length >= 1) {
+        for (const np of nearPlus) {
+          state.warnings.push({ type: 'rail', rail, node: np, charge: '+' });
+        }
+      }
+      if (minusHits.length >= 1) {
+        for (const nm of nearMinus) {
+          state.warnings.push({ type: 'rail', rail, node: nm, charge: '-' });
+        }
+      }
+
+      state.railStates.push({
+        rail,
+        plusHits,
+        minusHits,
+        shortPlus: plusHits.length >= 2,
+        shortMinus: minusHits.length >= 2,
+      });
+
+      if (state.mode === 'PLAYING') {
+        if (plusHits.length >= 2) {
+          triggerLose(
+            `Two (+) Positive nodes (${plusHits[0].label} & ${plusHits[1].label}) touched the ${rail.name} simultaneously!`,
+            { x: (plusHits[0].x + plusHits[1].x) * 0.5, y: rail.y },
+            rail.id
+          );
+          return;
+        }
+        if (minusHits.length >= 2) {
+          triggerLose(
+            `Two (-) Negative nodes (${minusHits[0].label} & ${minusHits[1].label}) touched the ${rail.name} simultaneously!`,
+            { x: (minusHits[0].x + minusHits[1].x) * 0.5, y: rail.y },
+            rail.id
+          );
+          return;
+        }
+      }
+    }
+  }
 })();
