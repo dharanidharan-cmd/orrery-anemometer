@@ -435,4 +435,94 @@
     };
   }
 
+
+  const state = {
+    mode: 'TITLE', // TITLE | PLAYING | WIN_LEVEL | LOSE | VICTORY
+    levelNum: 1,
+    level: createLevelConfig(1),
+    selectedOrreryIdx: 0,
+    syncTimer: 0,
+    elapsedTime: 0,
+    levelTimes: { 1: 0, 2: 0 },
+    retries: 0,
+    failReason: '',
+    failPoint: null,
+    failRailId: null,
+    shakeTimer: 0,
+    showHelp: false,
+    railStates: [],
+    warnings: [],
+    particles: [],
+    windDots: [],
+    stars: [],
+    buttons: [], // Interactive canvas UI buttons for clean single-screen control
+    drag: {
+      active: false,
+      orreryIdx: -1,
+      mouseX: 0,
+      mouseY: 0,
+    },
+    hoverOrreryIdx: -1,
+    keys: new Set(),
+    lastFrameTime: performance.now(),
+  };
+
+  // Populate celestial background stars once
+  for (let i = 0; i < 95; i++) {
+    state.stars.push({
+      x: Math.random() * WIDTH,
+      y: Math.random() * HEIGHT,
+      r: 0.6 + Math.random() * 1.4,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.6 + Math.random() * 1.5,
+    });
+  }
+
+  // Wind particles flowing along pipes
+  function initWindDots() {
+    state.windDots = [];
+    for (let i = 0; i < 42; i++) {
+      state.windDots.push({
+        t: Math.random(),
+        pipeIdx: i,
+      });
+    }
+  }
+  initWindDots();
+
+  function spawnSparks(x, y, color, count = 28) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 240;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.45 + Math.random() * 0.5,
+        maxLife: 0.95,
+        color,
+        r: 2 + Math.random() * 3,
+      });
+    }
+  }
+
+  function loadLevel(num, startPlaying = true) {
+    state.levelNum = num;
+    state.level = createLevelConfig(num);
+    state.selectedOrreryIdx = 0;
+    state.syncTimer = 0;
+    state.elapsedTime = 0;
+    state.failReason = '';
+    state.failPoint = null;
+    state.failRailId = null;
+    state.shakeTimer = 0;
+    state.drag.active = false;
+    state.drag.orreryIdx = -1;
+    state.particles = [];
+    if (startPlaying) {
+      state.mode = 'PLAYING';
+    }
+    evaluateGeometryAndPhysics();
+  }
 })();
