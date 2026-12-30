@@ -525,4 +525,45 @@
     }
     evaluateGeometryAndPhysics();
   }
+
+  function getOrreryKinematics(orrery) {
+    const p1x = orrery.x + orrery.r1 * Math.cos(orrery.angle);
+    const p1y = orrery.y + orrery.r1 * Math.sin(orrery.angle);
+    const phi = orrery.gearRatio * orrery.angle + orrery.gearOffset;
+    const dx = orrery.r2 * Math.cos(phi);
+    const dy = orrery.r2 * Math.sin(phi);
+    return {
+      cupX: p1x,
+      cupY: p1y,
+      phi,
+      plusX: p1x + dx,
+      plusY: p1y + dy,
+      minusX: p1x - dx,
+      minusY: p1y - dy,
+    };
+  }
+
+  function getRetrogradePlanets(arm) {
+    const dx = arm.radius * Math.cos(arm.angle);
+    const dy = arm.radius * Math.sin(arm.angle);
+    const plusSign = arm.plusEnd;
+    return [
+      {
+        x: arm.cx + plusSign * dx,
+        y: arm.cy + plusSign * dy,
+        charge: '+',
+        radius: 14,
+        ownerId: arm.id,
+        label: arm.label + ' (+)',
+      },
+      {
+        x: arm.cx - plusSign * dx,
+        y: arm.cy - plusSign * dy,
+        charge: '-',
+        radius: 14,
+        ownerId: arm.id,
+        label: arm.label + ' (-)',
+      },
+    ];
+  }
 })();
