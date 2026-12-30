@@ -169,4 +169,114 @@
   function windCapture(theta, ventAngle) {
     return 0.5 * (1 + Math.cos(theta - ventAngle));
   }
+
+  // Level definitions
+  function createLevelConfig(levelNum) {
+    if (levelNum === 1) {
+      return {
+        num: 1,
+        title: 'LEVEL 1 · CONTROLLED CALIBRATION',
+        subtitle: 'Equalize all 3 Tower Gauges (≥ 50 kt) without matching charges touching the same rail.',
+        hint: 'Retrograde Planetary Arms are docked on standby. Drag or use [A/D] / [←/→] to rotate Orreries [1] & [2].',
+        orreries: [
+          {
+            id: 'A',
+            label: 'ORRERY A',
+            x: 455,
+            y: 360,
+            r1: 105,
+            r2: 52,
+            gearRatio: 2,
+            gearOffset: 0,
+            startAngle: deg2rad(45),
+            angle: deg2rad(45),
+            cupSpin: 0,
+            vents: [
+              { angle: deg2rad(210), towerId: 'T1', label: 'I' },
+              { angle: deg2rad(330), towerId: 'T2', label: 'II' },
+            ],
+          },
+          {
+            id: 'B',
+            label: 'ORRERY B',
+            x: 825,
+            y: 360,
+            r1: 105,
+            r2: 52,
+            gearRatio: 2,
+            gearOffset: 0,
+            startAngle: deg2rad(135),
+            angle: deg2rad(135),
+            cupSpin: 0,
+            vents: [
+              { angle: deg2rad(210), towerId: 'T2', label: 'II' },
+              { angle: deg2rad(330), towerId: 'T3', label: 'III' },
+            ],
+          },
+        ],
+        rails: [
+          { id: 'R_UPPER', name: 'Upper Rail', y: 295, x1: 270, x2: 1010, hitHalfHeight: 6 },
+          { id: 'R_LOWER', name: 'Lower Rail', y: 425, x1: 270, x2: 1010, hitHalfHeight: 6 },
+        ],
+        retrogradeArms: [
+          {
+            id: 'RETRO_DOCKED',
+            label: 'STANDBY ARM',
+            cx: 640,
+            cy: 360,
+            radius: 268,
+            angle: deg2rad(-90),
+            omega: 0,
+            active: false,
+            plusEnd: 1,
+          },
+        ],
+        towers: [
+          {
+            id: 'T1',
+            name: 'TOWER I',
+            sub: 'WEST SPIRE',
+            x: 24,
+            y: 190,
+            w: 176,
+            h: 220,
+            pipePortX: 200,
+            pipePortY: 300,
+            speed: 0,
+            compute: (o) => 22 + 56 * windCapture(o[0].angle, deg2rad(210)),
+          },
+          {
+            id: 'T2',
+            name: 'TOWER II',
+            sub: 'NORTH-EAST',
+            x: 1080,
+            y: 92,
+            w: 176,
+            h: 220,
+            pipePortX: 1080,
+            pipePortY: 202,
+            speed: 0,
+            compute: (o) =>
+              13 +
+              34 * windCapture(o[0].angle, deg2rad(330)) +
+              34 * windCapture(o[1].angle, deg2rad(210)),
+          },
+          {
+            id: 'T3',
+            name: 'TOWER III',
+            sub: 'SOUTH-EAST',
+            x: 1080,
+            y: 356,
+            w: 176,
+            h: 220,
+            pipePortX: 1080,
+            pipePortY: 466,
+            speed: 0,
+            compute: (o) => 22 + 56 * windCapture(o[1].angle, deg2rad(330)),
+          },
+        ],
+      };
+    }
+    return createLevelConfig(1);
+  }
 })();
