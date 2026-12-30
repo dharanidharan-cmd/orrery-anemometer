@@ -1013,4 +1013,145 @@
       ctx.restore();
     }
   }
+
+  function renderRails() {
+    for (const rs of state.railStates) {
+      const { rail, plusHits, minusHits, shortPlus, shortMinus } = rs;
+      const isFailed = state.failRailId === rail.id;
+      const hasPlus = plusHits.length > 0;
+      const hasMinus = minusHits.length > 0;
+
+      ctx.save();
+
+      // Outer conductor aura if energized
+      if (hasPlus || hasMinus || isFailed) {
+        ctx.strokeStyle = isFailed
+          ? 'rgba(255, 77, 90, 0.7)'
+          : hasPlus && hasMinus
+            ? 'rgba(170, 235, 180, 0.35)'
+            : hasPlus
+              ? 'rgba(255, 177, 59, 0.45)'
+              : 'rgba(69, 216, 255, 0.45)';
+        ctx.lineWidth = 18;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(rail.x1, rail.y);
+        ctx.lineTo(rail.x2, rail.y);
+        ctx.stroke();
+      }
+
+      // Main brass rail bar
+      const railGrad = ctx.createLinearGradient(0, rail.y - 5, 0, rail.y + 5);
+      railGrad.addColorStop(0, '#c79744');
+      railGrad.addColorStop(0.5, '#f2d38a');
+      railGrad.addColorStop(1, '#6f4e1b');
+      ctx.strokeStyle = isFailed ? COL.danger : railGrad;
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(rail.x1, rail.y);
+      ctx.lineTo(rail.x2, rail.y);
+      ctx.stroke();
+
+      // Inner live charge filament
+      if (hasPlus || hasMinus) {
+        ctx.strokeStyle = shortPlus || shortMinus
+          ? '#ffffff'
+          : hasPlus && hasMinus
+            ? '#c9ffe0'
+            : hasPlus
+              ? COL.plus
+              : COL.minus;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(rail.x1, rail.y);
+        ctx.lineTo(rail.x2, rail.y);
+        ctx.stroke();
+      }
+
+      // End-cap status badges on Left & Right of Rail
+      const badgeX = rail.x1 - 14;
+      ctx.fillStyle = '#101829';
+      ctx.strokeStyle = hasPlus || hasMinus ? '#d4a34a' : '#4a5c7a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(badgeX, rail.y, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = 'bold 11px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (hasPlus && hasMinus) {
+        ctx.fillStyle = '#c9ffe0';
+        ctx.fillText('±', badgeX, rail.y + 0.5);
+      } else if (hasPlus) {
+        ctx.fillStyle = COL.plus;
+        ctx.fillText('+', badgeX, rail.y + 0.5);
+      } else if (hasMinus) {
+        ctx.fillStyle = COL.minus;
+        ctx.fillText('−', badgeX, rail.y + 0.5);
+      } else {
+        ctx.fillStyle = '#5e708e';
+        ctx.fillText('0', badgeX, rail.y + 0.5);
+      }
+
+      // Subtle rail name tag on right end
+      ctx.fillStyle = 'rgba(186, 200, 224, 0.45)';
+      ctx.font = '10px Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(rail.name.toUpperCase(), rail.x2 + 10, rail.y + 0.5);
+
+      ctx.restore();
+    }
+
+    // Draw pre-collision warning tethers
+    if (state.warnings.length > 0 && state.mode === 'PLAYING') {
+      const pulse = 0.45 + 0.45 * Math.sin(performance.now() * 0.018);
+      ctx.save();
+      for (const w of state.warnings) {
+        ctx.strokeStyle = `rgba(255, 77, 90, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(w.node.x, w.node.y);
+        ctx.lineTo(w.node.x, w.rail.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawChargedNode(x, y, radius, charge, isPlanet = false) {
+    const isPlus = charge === '+';
+    const baseCol = isPlus ? COL.plus : COL.minus;
+    const glowCol = isPlus ? COL.plusGlow : COL.minusGlow;
+
+    ctx.save();
+    // Glow halo
+    const g = ctx.createRadialGradient(x, y, 2, x, y, radius * 2.1);
+    g.addColorStop(0, glowCol);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass rim & orb body
+    ctx.fillStyle = isPlanet ? '#2a1d14' : '#131d30';
+    ctx.strokeStyle = baseCol;
+    ctx.lineWidth = isPlanet ? 3 : 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner symbol (+ or -)
+    ctx.fillStyle = baseCol;
+    ctx.font = `bold ${isPlanet ? 16 : 13}px Consolas, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isPlus ? '+' : '−', x, y + 0.5);
+    ctx.restore();
+  }
 })();
