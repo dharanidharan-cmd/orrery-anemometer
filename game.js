@@ -826,4 +826,55 @@
       state.syncTimer = Math.max(0, state.syncTimer - dt * 1.8);
     }
   }
+
+  // ===================== RENDERING =====================
+
+  function drawRoundedRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function renderBackground(timeSec) {
+    const grad = ctx.createRadialGradient(ARENA_CX, ARENA_CY, 60, ARENA_CX, ARENA_CY, 760);
+    grad.addColorStop(0, '#16233d');
+    grad.addColorStop(0.65, '#0d1526');
+    grad.addColorStop(1, '#070b14');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Subtle twinkling observatory stars
+    for (const s of state.stars) {
+      const alpha = 0.16 + 0.22 * (0.5 + 0.5 * Math.sin(timeSec * s.speed + s.phase));
+      ctx.fillStyle = `rgba(220, 232, 255, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Astrolabe celestial rings in arena center
+    ctx.save();
+    ctx.translate(ARENA_CX, ARENA_CY);
+    const ringRadii = [120, 210, 290, 355];
+    for (let i = 0; i < ringRadii.length; i++) {
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(198, 147, 61, 0.14)' : 'rgba(69, 216, 255, 0.09)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, ringRadii[i], 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Crosshairs
+    ctx.strokeStyle = 'rgba(198, 147, 61, 0.08)';
+    ctx.beginPath();
+    ctx.moveTo(-400, 0);
+    ctx.lineTo(400, 0);
+    ctx.moveTo(0, -280);
+    ctx.lineTo(0, 280);
+    ctx.stroke();
+    ctx.restore();
+  }
 })();
