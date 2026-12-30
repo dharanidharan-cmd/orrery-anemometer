@@ -277,6 +277,162 @@
         ],
       };
     }
-    return createLevelConfig(1);
+
+    // Level 2: High-pressure finale with 3 Orreries, 4 Towers, 3 Rails, and 2 active Retrograde Arms
+    return {
+      num: 2,
+      title: 'LEVEL 2 · RETROGRADE FINALE',
+      subtitle: 'Equalize all 4 Tower Gauges (≥ 50 kt). Avoid identical charges on rails & planetary collisions!',
+      hint: 'Time moves around the counter-clockwise Retrograde Planetary Arms. Hold [Shift] for fine-tuning.',
+      orreries: [
+        {
+          id: 'A',
+          label: 'ORRERY A',
+          x: 360,
+          y: 360,
+          r1: 96,
+          r2: 46,
+          gearRatio: 2,
+          gearOffset: Math.PI / 2,
+          startAngle: deg2rad(315),
+          angle: deg2rad(315),
+          cupSpin: 0,
+          vents: [
+            { angle: deg2rad(225), towerId: 'T1', label: 'I' },
+            { angle: deg2rad(135), towerId: 'T3', label: 'III' },
+          ],
+        },
+        {
+          id: 'B',
+          label: 'ORRERY B',
+          x: 640,
+          y: 360,
+          r1: 92,
+          r2: 46,
+          gearRatio: 2,
+          gearOffset: Math.PI / 2,
+          startAngle: deg2rad(270),
+          angle: deg2rad(270),
+          cupSpin: 0,
+          vents: [
+            { angle: deg2rad(270), towerId: 'T1', label: 'I/II' },
+            { angle: deg2rad(90), towerId: 'T3', label: 'III/IV' },
+          ],
+        },
+        {
+          id: 'C',
+          label: 'ORRERY C',
+          x: 920,
+          y: 360,
+          r1: 96,
+          r2: 46,
+          gearRatio: 2,
+          gearOffset: Math.PI / 2,
+          startAngle: deg2rad(135),
+          angle: deg2rad(135),
+          cupSpin: 0,
+          vents: [
+            { angle: deg2rad(315), towerId: 'T2', label: 'II' },
+            { angle: deg2rad(45), towerId: 'T4', label: 'IV' },
+          ],
+        },
+      ],
+      rails: [
+        { id: 'R_UPPER', name: 'Upper Rail', y: 275, x1: 222, x2: 1058, hitHalfHeight: 6 },
+        { id: 'R_MID', name: 'Center Rail', y: 360, x1: 222, x2: 1058, hitHalfHeight: 6 },
+        { id: 'R_LOWER', name: 'Lower Rail', y: 445, x1: 222, x2: 1058, hitHalfHeight: 6 },
+      ],
+      retrogradeArms: [
+        {
+          id: 'RETRO_INNER',
+          label: 'INNER RETROGRADE',
+          cx: 640,
+          cy: 360,
+          radius: 175,
+          angle: deg2rad(140),
+          omega: -0.48, // counter-clockwise retrograde
+          active: true,
+          plusEnd: 1,
+        },
+        {
+          id: 'RETRO_OUTER',
+          label: 'OUTER RETROGRADE',
+          cx: 640,
+          cy: 360,
+          radius: 315,
+          angle: deg2rad(230), // phase-locked +90 deg from inner so they never self-short on rails
+          omega: -0.48,
+          active: true,
+          plusEnd: -1,
+        },
+      ],
+      towers: [
+        {
+          id: 'T1',
+          name: 'TOWER I',
+          sub: 'NORTH-WEST',
+          x: 20,
+          y: 92,
+          w: 172,
+          h: 220,
+          pipePortX: 192,
+          pipePortY: 202,
+          speed: 0,
+          compute: (o) =>
+            15 +
+            50 * windCapture(o[0].angle, deg2rad(225)) +
+            30 * windCapture(o[1].angle, deg2rad(270)),
+        },
+        {
+          id: 'T3',
+          name: 'TOWER III',
+          sub: 'SOUTH-WEST',
+          x: 20,
+          y: 356,
+          w: 172,
+          h: 220,
+          pipePortX: 192,
+          pipePortY: 466,
+          speed: 0,
+          compute: (o) =>
+            15 +
+            50 * windCapture(o[0].angle, deg2rad(135)) +
+            30 * windCapture(o[1].angle, deg2rad(90)),
+        },
+        {
+          id: 'T2',
+          name: 'TOWER II',
+          sub: 'NORTH-EAST',
+          x: 1088,
+          y: 92,
+          w: 172,
+          h: 220,
+          pipePortX: 1088,
+          pipePortY: 202,
+          speed: 0,
+          compute: (o) =>
+            15 +
+            50 * windCapture(o[2].angle, deg2rad(315)) +
+            30 * windCapture(o[1].angle, deg2rad(270)),
+        },
+        {
+          id: 'T4',
+          name: 'TOWER IV',
+          sub: 'SOUTH-EAST',
+          x: 1088,
+          y: 356,
+          w: 172,
+          h: 220,
+          pipePortX: 1088,
+          pipePortY: 466,
+          speed: 0,
+          compute: (o) =>
+            15 +
+            50 * windCapture(o[2].angle, deg2rad(45)) +
+            30 * windCapture(o[1].angle, deg2rad(90)),
+        },
+      ],
+    };
   }
+
 })();
