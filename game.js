@@ -1154,4 +1154,190 @@
     ctx.fillText(isPlus ? '+' : '−', x, y + 0.5);
     ctx.restore();
   }
+
+  function renderOrreries() {
+    const lvl = state.level;
+
+    for (let idx = 0; idx < lvl.orreries.length; idx++) {
+      const orr = lvl.orreries[idx];
+      const kin = orr._kin || getOrreryKinematics(orr);
+      const isSelected = idx === state.selectedOrreryIdx;
+      const isHovered = idx === state.hoverOrreryIdx;
+
+      ctx.save();
+
+      // Selection / Hover Ring Halo
+      if (isSelected || isHovered) {
+        ctx.strokeStyle = isSelected ? 'rgba(243, 208, 130, 0.45)' : 'rgba(243, 208, 130, 0.22)';
+        ctx.lineWidth = isSelected ? 3 : 1.5;
+        ctx.beginPath();
+        ctx.arc(orr.x, orr.y, orr.r1 + 26, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Main Brass Orrery Ring & Degree Ticks
+      ctx.strokeStyle = 'rgba(198, 147, 61, 0.42)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(orr.x, orr.y, orr.r1, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let deg = 0; deg < 360; deg += 15) {
+        const a = deg2rad(deg);
+        const inner = deg % 45 === 0 ? orr.r1 - 8 : orr.r1 - 4;
+        ctx.strokeStyle = deg % 45 === 0 ? 'rgba(243, 208, 130, 0.55)' : 'rgba(198, 147, 61, 0.28)';
+        ctx.lineWidth = deg % 45 === 0 ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(orr.x + inner * Math.cos(a), orr.y + inner * Math.sin(a));
+        ctx.lineTo(orr.x + orr.r1 * Math.cos(a), orr.y + orr.r1 * Math.sin(a));
+        ctx.stroke();
+      }
+
+      // Faint mathematical epicycle path locus (360-deg preview of + node orbit)
+      ctx.beginPath();
+      for (let deg = 0; deg <= 360; deg += 6) {
+        const th = deg2rad(deg);
+        const ph = orr.gearRatio * th + orr.gearOffset;
+        const lx = orr.x + orr.r1 * Math.cos(th) + orr.r2 * Math.cos(ph);
+        const ly = orr.y + orr.r1 * Math.sin(th) + orr.r2 * Math.sin(ph);
+        if (deg === 0) ctx.moveTo(lx, ly);
+        else ctx.lineTo(lx, ly);
+      }
+      ctx.strokeStyle = 'rgba(243, 208, 130, 0.11)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Wind Intake Vents on Ring Perimeter
+      for (const v of orr.vents) {
+        const vx = orr.x + (orr.r1 + 14) * Math.cos(v.angle);
+        const vy = orr.y + (orr.r1 + 14) * Math.sin(v.angle);
+        const cap = windCapture(orr.angle, v.angle);
+
+        ctx.fillStyle = `rgba(69, 216, 255, ${(0.25 + cap * 0.7).toFixed(2)})`;
+        ctx.strokeStyle = COL.brassMid;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(vx, vy, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Vent target tower label
+        const tx = orr.x + (orr.r1 + 31) * Math.cos(v.angle);
+        const ty = orr.y + (orr.r1 + 31) * Math.sin(v.angle);
+        ctx.fillStyle = '#bfefff';
+        ctx.font = 'bold 10px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(v.label, tx, ty);
+      }
+
+      // Epicycle Local Orbit Circle around Cup-Head
+      ctx.strokeStyle = 'rgba(243, 208, 130, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(kin.cupX, kin.cupY, orr.r2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Primary Brass Carrier Arm (Hub -> Cup-Head)
+      ctx.strokeStyle = '#724f1a';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(orr.x, orr.y);
+      ctx.lineTo(kin.cupX, kin.cupY);
+      ctx.stroke();
+
+      ctx.strokeStyle = isSelected ? COL.brassLight : COL.brassMid;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(orr.x, orr.y);
+      ctx.lineTo(kin.cupX, kin.cupY);
+      ctx.stroke();
+
+      // Epicycle Cross-Arm (Minus Node <-> Plus Node through Cup-Head)
+      ctx.strokeStyle = '#c89e4b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(kin.minusX, kin.minusY);
+      ctx.lineTo(kin.plusX, kin.plusY);
+      ctx.stroke();
+
+      // Central Brass Gear Hub
+      ctx.fillStyle = '#1d273b';
+      ctx.strokeStyle = isSelected ? COL.brassLight : COL.brassMid;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(orr.x, orr.y, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isSelected ? COL.brassLight : '#c9b385';
+      ctx.font = 'bold 13px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(orr.id, orr.x, orr.y + 0.5);
+
+      // Planet proximity warning ring around Anemometer Cup-Head
+      if (orr._planetWarn && state.mode === 'PLAYING') {
+        const pulse = 0.4 + 0.5 * Math.sin(performance.now() * 0.02);
+        ctx.strokeStyle = `rgba(255, 77, 90, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(kin.cupX, kin.cupY, 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Anemometer 3-Cup Rotor Head at P1
+      ctx.save();
+      ctx.translate(kin.cupX, kin.cupY);
+      ctx.fillStyle = '#111a2c';
+      ctx.strokeStyle = COL.brassLight;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Spinning 3 anemometer cups
+      for (let c = 0; c < 3; c++) {
+        const ca = orr.cupSpin + c * ((Math.PI * 2) / 3);
+        const cx = 10 * Math.cos(ca);
+        const cy = 10 * Math.sin(ca);
+        ctx.strokeStyle = '#d4a34a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+
+        ctx.fillStyle = '#45d8ff';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Charged Epicycle Nodes (+ and -)
+      drawChargedNode(kin.plusX, kin.plusY, 10, '+', false);
+      drawChargedNode(kin.minusX, kin.minusY, 10, '-', false);
+
+      // Degree badge below hub
+      const degTxt = `${Math.round(rad2deg(orr.angle))}°`;
+      ctx.fillStyle = 'rgba(13, 20, 35, 0.85)';
+      drawRoundedRect(orr.x - 24, orr.y + orr.r1 + 14, 48, 20, 5);
+      ctx.fill();
+      ctx.strokeStyle = isSelected ? 'rgba(243, 208, 130, 0.6)' : 'rgba(198, 147, 61, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = isSelected ? COL.brassLight : '#b8c4d9';
+      ctx.font = 'bold 11px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(degTxt, orr.x, orr.y + orr.r1 + 24.5);
+
+      ctx.restore();
+    }
+  }
 })();
