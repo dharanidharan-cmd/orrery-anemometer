@@ -720,4 +720,110 @@
     spawnSparks(point.x, point.y, '#ffffff', 14);
     sfx.playShortCircuit();
   }
+
+  function update(dt) {
+    // Update particles always
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    if (state.shakeTimer > 0) {
+      state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+    }
+
+    // Wind stream dots animate gently in all states
+    for (const wd of state.windDots) {
+      wd.t = (wd.t + dt * 0.55) % 1;
+    }
+
+    // Title screen gentle background idle motion
+    if (state.mode === 'TITLE') {
+      for (const orr of state.level.orreries) {
+        orr.cupSpin += dt * 3.2;
+      }
+      evaluateGeometryAndPhysics();
+      return;
+    }
+
+    if (state.mode !== 'PLAYING') {
+      return;
+    }
+
+    state.elapsedTime += dt;
+
+    const shiftHeld = state.keys.has('ShiftLeft') || state.keys.has('ShiftRight');
+    let keyDir = 0;
+    if (state.keys.has('KeyA') || state.keys.has('ArrowLeft')) keyDir -= 1;
+    if (state.keys.has('KeyD') || state.keys.has('ArrowRight')) keyDir += 1;
+
+    // Sub-step motion to prevent collision tunneling
+    const SUBSTEPS = 4;
+    const subDt = dt / SUBSTEPS;
+
+    for (let s = 0; s < SUBSTEPS; s++) {
+      if (state.mode !== 'PLAYING') break;
+
+      // Rotate dragged orrery smoothly toward pointer
+      if (state.drag.active && state.drag.orreryIdx >= 0) {
+        const orr = state.level.orreries[state.drag.orreryIdx];
+        const target = Math.atan2(state.drag.mouseY - orr.y, state.drag.mouseX - orr.x);
+        const diff = wrapAngle(target - orr.angle);
+        const maxStep = MAX_SLEW_RATE * (shiftHeld ? FINE_SCALE : 1) * subDt;
+        const step = Math.abs(diff) <= maxStep ? diff : Math.sign(diff) * maxStep;
+        if (Math.abs(step) > 0.0005) {
+          orr.angle += step;
+          sfx.playGearTick(380 + (state.drag.orreryIdx * 55));
+        }
+      } else if (keyDir !== 0) {
+        const orr = state.level.orreries[state.selectedOrreryIdx];
+        const rate = KEY_ROTATE_RATE * (shiftHeld ? FINE_SCALE : 1);
+        orr.angle += keyDir * rate * subDt;
+        sfx.playGearTick(380 + (state.selectedOrreryIdx * 55));
+      }
+
+      // Spin anemometer cups visually proportional to connected tower airflow
+      for (const orr of state.level.orreries) {
+        let localWind = 0;
+        for (const v of orr.vents) {
+          localWind += windCapture(orr.angle, v.angle);
+        }
+        orr.cupSpin += subDt * (2.5 + localWind * 6.0);
+      }
+
+      // Advance Retrograde Planetary Arms
+      for (const arm of state.level.retrogradeArms) {
+        if (arm.active) {
+          arm.angle += arm.omega * subDt;
+        }
+      }
+
+      evaluateGeometryAndPhysics();
+    }
+
+    if (state.mode !== 'PLAYING') return;
+
+    // Check Equilibrium Sync Lock-In
+    if (state.level.isEqualized) {
+      state.syncTimer += dt;
+      if (state.syncTimer >= LOCK_DURATION) {
+        state.levelTimes[state.levelNum] = state.elapsedTime;
+        sfx.playWinChord();
+        spawnSparks(ARENA_CX, ARENA_CY, COL.safe, 42);
+        spawnSparks(ARENA_CX, ARENA_CY, COL.brassLight, 26);
+        if (state.levelNum === 1) {
+          state.mode = 'WIN_LEVEL';
+        } else {
+          state.mode = 'VICTORY';
+        }
+      }
+    } else {
+      state.syncTimer = Math.max(0, state.syncTimer - dt * 1.8);
+    }
+  }
 })();
