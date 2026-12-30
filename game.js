@@ -877,4 +877,51 @@
     ctx.stroke();
     ctx.restore();
   }
+
+  function renderWindPipes() {
+    const lvl = state.level;
+    let dotCounter = 0;
+
+    for (const orr of lvl.orreries) {
+      for (const vent of orr.vents) {
+        const vx = orr.x + (orr.r1 + 18) * Math.cos(vent.angle);
+        const vy = orr.y + (orr.r1 + 18) * Math.sin(vent.angle);
+        const tower = lvl.towers.find((t) => t.id === vent.towerId);
+        if (!tower) continue;
+
+        const capture = windCapture(orr.angle, vent.angle);
+        const cx = (vx + tower.pipePortX) * 0.5;
+        const cy = vy < ARENA_CY ? Math.min(vy, tower.pipePortY) - 36 : Math.max(vy, tower.pipePortY) + 36;
+
+        // Brass pipe casing
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(vx, vy);
+        ctx.quadraticCurveTo(cx, cy, tower.pipePortX, tower.pipePortY);
+        ctx.strokeStyle = 'rgba(114, 79, 26, 0.55)';
+        ctx.lineWidth = 9;
+        ctx.stroke();
+
+        // Inner aether wind glow proportional to capture
+        ctx.strokeStyle = `rgba(69, 216, 255, ${(0.12 + capture * 0.52).toFixed(2)})`;
+        ctx.lineWidth = 2 + capture * 3.5;
+        ctx.stroke();
+
+        // Animated airflow pulses along quadratic bezier
+        for (let k = 0; k < 3; k++) {
+          const wd = state.windDots[(dotCounter + k) % state.windDots.length];
+          const t = (wd.t + k * 0.33) % 1;
+          const inv = 1 - t;
+          const px = inv * inv * vx + 2 * inv * t * cx + t * t * tower.pipePortX;
+          const py = inv * inv * vy + 2 * inv * t * cy + t * t * tower.pipePortY;
+          ctx.fillStyle = `rgba(170, 244, 255, ${(0.25 + capture * 0.75).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 1.8 + capture * 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        dotCounter += 3;
+        ctx.restore();
+      }
+    }
+  }
 })();
